@@ -47,11 +47,34 @@
       <div id="notice" role="status"></div>
       <div class="title">
         <div>
-          <small class="eyebrow">FEDEX</small>
+          <small class="eyebrow" id="scope">FEDEX</small>
           <h1 id="heading">Shipment overview</h1>
         </div>
-        <button id="attention" hidden>Review exceptions →</button>
+        <div class="carrier-tools">
+          <select id="carrier" aria-label="Carrier" disabled>
+            <option>FedEx</option>
+          </select>
+          <button id="attention" hidden>Review exceptions →</button>
+        </div>
       </div>
+      <form id="quick">
+        <label for="lookup">Track a package</label>
+        <select id="lookup" aria-label="Tracking provider">
+          <option>FedEx</option>
+          <option>UPS</option>
+          <option>USPS</option>
+          <option>DHL</option>
+        </select>
+        <input
+          id="number"
+          required
+          aria-label="Tracking number"
+          placeholder="Enter a tracking number"
+          maxlength="52"
+          autocomplete="off"
+        />
+        <button type="submit">Open carrier ↗</button>
+      </form>
       <div id="loading" role="status">Loading shipments…</div>
       <section id="overview" hidden>
         <div id="stats"></div>

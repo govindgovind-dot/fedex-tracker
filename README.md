@@ -33,3 +33,9 @@ The feed must return `active` and `delivered` arrays and may include a source ti
 The existing Apps Script address in index.html is visible to visitors. The sandbox isolates callback execution. It cannot make a public feed private. Before deployment, verify source permissions, replace JSONP with authenticated JSON for confidential data, and compare the counts to the authorized sheet. Keep credentials, customer data and real sample exports out of Git.
 
 Publish index.html, styles.css, metrics.js and dashboard.js together after review. A change to the Pages production branch can update the live site.
+
+## Carriers
+
+FedEx is selected by default. Switch to All carriers to see every supplied row. Provide a carrier column on both shipment lists. Carrier, courier and provider are also recognized. The original FedEx-only sheet still works. If the field is absent, recognized service prefixes take precedence, then FedEx is assumed. Preserve tracking numbers as strings.
+
+FedEx, UPS, USPS and DHL have direct tracking links. Other named carriers appear as text and can be filtered. Track a package opens the selected carrier website on request. This does not add shipments to the sheet. Refreshing another carrier's statuses requires the existing feed to supply those rows. No carrier credentials belong in this repository.

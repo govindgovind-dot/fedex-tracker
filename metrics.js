@@ -2,6 +2,7 @@
 const Tracker = (() => {
   const fields = [
     "tracking",
+    "carrier",
     "part",
     "status",
     "location",
@@ -12,6 +13,42 @@ const Tracker = (() => {
     "shipDate",
     "actualDelivery",
   ];
+  const destinations = new Map([
+    ["FedEx", "https://www.fedex.com/fedextrack/?trknbr="],
+    ["UPS", "https://www.ups.com/track?loc=en_US&tracknum="],
+    ["USPS", "https://tools.usps.com/go/TrackConfirmAction?tLabels="],
+    ["DHL", "https://www.dhl.com/us-en/home/tracking.html?tracking-id="],
+  ]);
+  function normalizeCarrier(value, service) {
+    // The original sheet was FedEx only. Never infer another carrier from the digits alone.
+    const label = (value || "").trim();
+    const source = label || service || "";
+    for (const name of destinations.keys()) {
+      if (new RegExp("^" + name + "(?:$|[ _-])", "i").test(source)) return name;
+    }
+    if (/^federal express/i.test(source)) return "FedEx";
+    if (/^united states postal service/i.test(source)) return "USPS";
+    if (/^united parcel service/i.test(source)) return "UPS";
+    return label || "FedEx";
+  }
+  function trackingURL(carrier, number) {
+    const prefix = destinations.get(carrier),
+      id = String(number || "").replace(/ /g, "");
+    return prefix &&
+      /^[A-Za-z0-9-]{6,40}$/.test(id) &&
+      /\d/.test(id) &&
+      !/^DEMO-/i.test(id)
+      ? prefix + encodeURIComponent(id)
+      : null;
+  }
+  function scope(data, carrier) {
+    const keep = (r) => !carrier || r.carrier === carrier;
+    return {
+      active: data.active.filter(keep),
+      delivered: data.delivered.filter(keep),
+      ts: data.ts,
+    };
+  }
   function day(s) {
     if (!s) return null;
     const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ,]|$)/.exec(s);
@@ -61,6 +98,10 @@ const Tracker = (() => {
           k,
           ["string", "number"].includes(typeof r[k]) ? String(r[k]).trim() : "",
         ]),
+      );
+      row.carrier = normalizeCarrier(
+        row.carrier || String(r.Carrier || r.courier || r.provider || ""),
+        row.service,
       );
       row.days = transit(row);
       row.category = status(row);
@@ -122,6 +163,17 @@ const Tracker = (() => {
       return sort === "Earliest ETA" ? x - y : y - x;
     });
   }
-  return { parse, day, transit, band, stats, select, status };
+  return {
+    scope,
+    trackingURL,
+    normalizeCarrier,
+    parse,
+    day,
+    transit,
+    band,
+    stats,
+    select,
+    status,
+  };
 })();
 if (typeof module !== "undefined") module.exports = Tracker;

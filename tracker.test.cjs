@@ -86,3 +86,37 @@ test("malformed feeds", () => {
   assert.throws(() => t.parse({}));
   assert.throws(() => t.parse({ active: [null], delivered: [] }));
 });
+test("FedEx default, explicit carrier and service mapping", () => {
+  const feed = t.parse({
+    active: [
+      { tracking: "12345678" },
+      { service: "UPS Ground" },
+      { Carrier: "usps" },
+      { carrier: "DHL Express" },
+      { carrier: "Local" },
+    ],
+    delivered: [{ carrier: "UPS" }],
+  });
+  assert.deepEqual(
+    feed.active.map((r) => r.carrier),
+    ["FedEx", "UPS", "USPS", "DHL", "Local"],
+  );
+  assert.equal(t.scope(feed, "FedEx").active.length, 1);
+  assert.equal(t.scope(feed, "UPS").delivered.length, 1);
+  assert.equal(t.scope(feed, "").active.length, 5);
+});
+test("Tracking numbers use the chosen carrier only", () => {
+  for (const [name, host] of [
+    ["FedEx", "www.fedex.com"],
+    ["UPS", "www.ups.com"],
+    ["USPS", "tools.usps.com"],
+    ["DHL", "www.dhl.com"],
+  ]) {
+    const url = new URL(t.trackingURL(name, "0012 3456"));
+    assert.equal(url.hostname, host);
+    assert.ok(url.href.endsWith("00123456"));
+  }
+  assert.equal(t.trackingURL("Unknown", "12345678"), null);
+  assert.equal(t.trackingURL("UPS", "DEMO-003"), null);
+  assert.equal(t.trackingURL("UPS", "123&456"), null);
+});

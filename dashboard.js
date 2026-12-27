@@ -11,6 +11,7 @@ const sample = {
     "Picked up",
   ].map((status, i) => ({
     tracking: "DEMO-" + (101 + i),
+    carrier: ["FedEx", "UPS", "USPS", "FedEx", "FedEx", "DHL"][i],
     status,
     part: [
       "Shaft kit",
@@ -36,6 +37,7 @@ const sample = {
     const start = Date.UTC(2026, 2 + Math.floor(9 * Math.sqrt(i / 95)), 1);
     return {
       tracking: "DEMO-" + (200 + i),
+      carrier: ["FedEx", "FedEx", "FedEx", "UPS", "DHL", "USPS"][i % 6],
       part: "Sample " + (i + 1),
       shipDate: new Date(start).toISOString().slice(0, 10),
       actualDelivery: new Date(
@@ -47,7 +49,8 @@ const sample = {
     };
   }),
 };
-let data,
+let feed,
+  data,
   view = "overview",
   filter = "All",
   page = 0;
@@ -72,6 +75,7 @@ function table(rows, delivered = false) {
   const columns = delivered
     ? [
         "Tracking #",
+        "Carrier",
         "Part / ref",
         "Shipped",
         "Delivered",
@@ -82,6 +86,7 @@ function table(rows, delivered = false) {
       ]
     : [
         "Tracking #",
+        "Carrier",
         "Part / ref",
         "Status",
         "Location",
@@ -97,16 +102,16 @@ function table(rows, delivered = false) {
   for (const r of rows) {
     const row = body.insertRow(),
       first = row.insertCell();
-    if (/^\d{8,35}$/.test(r.tracking)) {
+    const url = Tracker.trackingURL(r.carrier, r.tracking);
+    if (url) {
       const a = el("a", r.tracking);
-      a.href =
-        "https://www.fedex.com/fedextrack/?trknbr=" +
-        encodeURIComponent(r.tracking);
+      a.href = url;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
       first.append(a);
     } else first.textContent = r.tracking || "—";
     const cell = (v) => (row.insertCell().textContent = v || "—");
+    cell(r.carrier);
     cell(r.part);
     if (delivered) {
       cell(r.shipDate);
@@ -474,8 +479,29 @@ async function refresh() {
   try {
     const next = Tracker.parse(await readFeed());
     const first = !data;
-    data = next;
-    summary();
+    feed = next;
+    const select = byId("carrier"),
+      selected = select.value;
+    const names = [
+      ...new Set([
+        "FedEx",
+        "UPS",
+        "USPS",
+        "DHL",
+        ...next.active.map((r) => r.carrier),
+        ...next.delivered.map((r) => r.carrier),
+      ]),
+    ];
+    select.replaceChildren(
+      ...["", ...names].map((name) => {
+        const opt = el("option", name || "All carriers");
+        opt.value = name;
+        return opt;
+      }),
+    );
+    select.value = names.includes(selected) ? selected : "";
+    select.disabled = false;
+    setCarrier();
     if (first) navigate("overview");
     else results();
     const time = new Date(data.ts);
@@ -496,5 +522,31 @@ async function refresh() {
     byId("loading").hidden = true;
   }
 }
+function setCarrier() {
+  const carrier = byId("carrier").value;
+  data = Tracker.scope(feed, carrier);
+  byId("scope").textContent = (carrier || "All carriers").toUpperCase();
+  if (["FedEx", "UPS", "USPS", "DHL"].includes(carrier))
+    byId("lookup").value = carrier;
+  summary();
+}
+byId("carrier").onchange = () => {
+  setCarrier();
+  navigate(view);
+};
+byId("number").oninput = () => byId("number").setCustomValidity("");
+byId("quick").onsubmit = (event) => {
+  event.preventDefault();
+  const input = byId("number"),
+    url = Tracker.trackingURL(byId("lookup").value, input.value);
+  if (!url) {
+    input.setCustomValidity(
+      "Check the tracking number. Use 6–40 letters, digits or hyphens.",
+    );
+    input.reportValidity();
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+};
 byId("refresh").onclick = refresh;
 refresh();
